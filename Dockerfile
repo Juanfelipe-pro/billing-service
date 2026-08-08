@@ -18,8 +18,11 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copiar el resto del proyecto
 COPY . .
 
+# Recopilar archivos estáticos
+RUN python manage.py collectstatic --noinput 2>/dev/null || true
+
 # Exponer puerto
 EXPOSE 8000
 
-# Comando de inicio
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+# Comando de inicio (producción con gunicorn)
+CMD ["gunicorn", "core.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3"]
