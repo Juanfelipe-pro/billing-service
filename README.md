@@ -1,120 +1,126 @@
-# 🧾 Servicio de Facturación y Control de Stock
+# Billing Service
 
-> Proyecto backend en **Django + Django REST Framework**, diseñado con **principios SOLID**, arquitectura limpia y sistema de respuestas API unificado.
+Backend de facturación y control de stock construido con **Django REST Framework**. Arquitectura basada en servicios y repositorios, con signals para control automático de stock y reportes de ventas en JSON y PDF.
 
-![Python](https://img.shields.io/badge/Python-3.12-blue?logo=python)
-![Django](https://img.shields.io/badge/Django-5.x-green?logo=django)
-![DRF](https://img.shields.io/badge/DRF-REST_Framework-red?logo=django)
-![License](https://img.shields.io/badge/license-MIT-lightgrey)
-![Status](https://img.shields.io/badge/status-en%20desarrollo-yellow)
+## Stack tecnológico
 
----
+- **Python 3.12+**
+- **Django 5.x**
+- **Django REST Framework**
+- **django-filter** - Filtrado avanzado de queryset
+- **ReportLab** - Generación de reportes PDF
+- **PostgreSQL** (producción) / **SQLite** (desarrollo)
+- **Docker Compose** - Contenedores para DB y app
+- **Gunicorn** - Servidor WSGI para producción
 
-## 🚀 Descripción
-
-Aplicación REST que permite registrar **productos, proveedores, facturas y reportes de ventas**, implementando:
-
-- 💡 **Principios SOLID**  
-- ⚙️ **Transacciones atómicas** (`transaction.atomic`)
-- 🔄 **Signals** para control automático de stock  
-- 📊 **Reportes mensuales** con `annotate`, `F()`, y opción PDF  
-- 🧱 **Arquitectura limpia**: `services`, `repositories`, `serializers`, `views`
-- 📦 **Respuestas API unificadas** para integración con frontends o microservicios  
-
----
-
-## 📂 Estructura del proyecto
+## Estructura del proyecto
 
 ```
-billing/
-├── models/
-│   ├── product.py
-│   ├── supplier.py
-│   ├── invoice.py
-│   ├── invoice_item.py
-│
-├── services/
-│   ├── stock_service.py
-│   ├── invoice_service.py
-│   ├── report_service.py
-│   └── pdf_service.py
-│
-├── repositories/
-│   ├── product_repository.py
-│   ├── invoice_repository.py
-│
-├── serializers/
-│   ├── product_serializer.py
-│   ├── invoice_serializer.py
-│
-├── views/
-│   ├── product_view.py
-│   ├── invoice_view.py
-│   └── report_view.py
-│
-├── utils/
-│   ├── api_response.py
-│   └── exceptions.py
-│
-└── urls.py
+billing-service/
+├── billing/                      # Aplicación principal
+│   ├── models/
+│   │   ├── product.py
+│   │   ├── supplier.py
+│   │   ├── invoice.py
+│   │   └── invoice_item.py
+│   ├── views/
+│   │   ├── product_view.py
+│   │   ├── supplier_view.py
+│   │   ├── invoice_view.py
+│   │   └── report_view.py
+│   ├── services/
+│   │   ├── invoice_service.py
+│   │   └── report_service.py
+│   ├── repositories/
+│   │   ├── product_repository.py
+│   │   └── invoice_repository.py
+│   ├── serializers/
+│   │   ├── product_serializer.py
+│   │   └── invoice_serializer.py
+│   ├── signals/
+│   │   └── stock_signals.py
+│   ├── utils/
+│   │   ├── api_response.py
+│   │   └── exceptions.py
+│   ├── admin.py
+│   ├── apps.py
+│   ├── tests.py
+│   └── urls.py
+├── core/
+│   ├── settings.py
+│   ├── urls.py
+│   ├── wsgi.py
+│   └── asgi.py
+├── .env.example
+├── Dockerfile
+├── docker-compose.yml
+├── manage.py
+├── requirements.txt
+└── requirements-dev.txt
 ```
 
----
+## Arquitectura
 
-## 🧠 Principios SOLID aplicados
+El proyecto sigue un patrón de **separación de capas**:
+
+```
+Views → Services → Repositories → Models
+              ↓
+          Signals (stock automático)
+```
+
+- **Views**: Manejan HTTP request/response. Delegan toda la lógica a services.
+- **Services**: Contienen la lógica de negocio. Usan transacciones atómicas.
+- **Repositories**: Abstraen el acceso a datos (queries Django ORM).
+- **Models**: Definen esquemas de base de datos y relaciones.
+- **Signals**: Reducen stock automáticamente al crear `InvoiceItem`.
+
+### Principios SOLID aplicados
 
 | Principio | Implementación |
 |------------|----------------|
-| **S – Single Responsibility** | Cada clase/servicio tiene una única función |
+| **S – Single Responsibility** | Cada servicio, repositorio y vista tiene una única función |
 | **O – Open/Closed** | Fácil de extender con nuevos reportes o servicios |
 | **L – Liskov Substitution** | Servicios y repositorios intercambiables |
 | **I – Interface Segregation** | Interfaces pequeñas y específicas |
-| **D – Dependency Inversion** | Las vistas dependen de abstracciones, no del ORM |
+| **D – Dependency Inversion** | Las views dependen de services, no del ORM directamente |
 
----
-
-## 📡 Endpoints principales
+## Endpoints
 
 | Método | Ruta | Descripción |
-|---------|------|-------------|
-| `GET` | `/products/` | Listar productos |
-| `POST` | `/products/` | Crear producto |
-| `GET` | `/invoices/` | Listar facturas |
-| `POST` | `/invoices/` | Crear factura con items |
-| `GET` | `/reports/sales/?month=YYYY-MM` | Reporte mensual (JSON) |
-| `GET` | `/reports/sales/pdf/?month=YYYY-MM` | Reporte mensual (PDF) |
+|--------|------|-------------|
+| `GET` | `/api/v1/products/` | Listar productos |
+| `POST` | `/api/v1/products/` | Crear producto |
+| `GET` | `/api/v1/suppliers/` | Listar proveedores |
+| `POST` | `/api/v1/suppliers/` | Crear proveedor |
+| `POST` | `/api/v1/invoices/` | Crear factura con items |
+| `GET` | `/api/v1/reports/sales/?month=YYYY-MM` | Reporte mensual (JSON) |
+| `GET` | `/api/v1/reports/sales/pdf/?month=YYYY-MM` | Reporte mensual (PDF) |
 
----
+### Ejemplo de respuesta estándar
 
-## 📊 Ejemplo de respuesta estándar
-
-### ✅ Éxito
+**Éxito:**
 ```json
 {
   "success": true,
-  "data": {
-    "id": 123,
-    "name": "Producto creado correctamente"
-  },
+  "data": { "id": 1, "name": "Monitor 27" },
   "message": "Operación exitosa"
 }
 ```
 
-### ❌ Error
+**Error:**
 ```json
 {
   "success": false,
   "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Stock insuficiente",
-    "details": ["El producto 'Monitor 27'' no tiene unidades disponibles"]
+    "code": "STOCK_INSUFFICIENT",
+    "message": "Stock insuficiente para Monitor 27",
+    "details": []
   }
 }
 ```
 
----
-
-## 🧾 Ejemplo de reporte `/reports/sales/?month=2025-10`
+### Ejemplo de reporte `/api/v1/reports/sales/?month=2025-10`
 
 ```json
 {
@@ -123,59 +129,108 @@ billing/
     "month": "2025-10",
     "total_sales": 15300000,
     "top_products": [
-      {"product": "Monitor 27''", "qty": 45, "revenue": 6500000},
-      {"product": "Mouse inalámbrico", "qty": 30, "revenue": 1500000}
+      {"product_name": "Monitor 27", "qty": 45, "revenue": 6500000},
+      {"product_name": "Mouse inalámbrico", "qty": 30, "revenue": 1500000}
     ]
   },
   "message": "Reporte generado exitosamente"
 }
 ```
 
----
+## Instalación local
 
-## ⚙️ Instalación local
+### Requisitos
+
+- Python 3.12+
+- PostgreSQL (o usa SQLite para desarrollo rápido)
+- Docker y Docker Compose (opcional)
+
+### Opción 1: Docker (recomendado)
 
 ```bash
 git clone https://github.com/Juanfelipe-pro/billing-service.git
 cd billing-service
+
+# Crear archivo de variables de entorno
+cp .env.example .env
+# Editar .env con tus valores de PostgreSQL
+
+# Levantar servicios
+docker compose up --build
+
+# Crear migraciones y superusuario
+docker compose exec web python manage.py migrate
+docker compose exec web python manage.py createsuperuser
+```
+
+La API estará disponible en `http://localhost:8000/api/v1/`
+
+### Opción 2: Instalación manual
+
+```bash
+git clone https://github.com/Juanfelipe-pro/billing-service.git
+cd billing-service
+
+# Crear entorno virtual
 python -m venv venv
-source venv/bin/activate  # o venv\Scripts\activate en Windows
+source venv/bin/activate  # Linux/Mac
+# venv\Scripts\activate   # Windows
+
+# Instalar dependencias
 pip install -r requirements.txt
+
+# Configurar variables de entorno
+cp .env.example .env
+# Editar .env (para SQLite, cambiar DB_ENGINE a django.db.backends.sqlite3)
+
+# Ejecutar migraciones
 python manage.py migrate
+
+# Crear superusuario (opcional)
+python manage.py createsuperuser
+
+# Iniciar servidor
 python manage.py runserver
 ```
 
----
+## Desarrollo
 
-## 🧩 Stack Tecnológico
+### Instalar dependencias de desarrollo
 
-- **Python 3.12+**
-- **Django 5.x**
-- **Django REST Framework**
-- **ReportLab / xhtml2pdf**
-- **PostgreSQL o SQLite**
-- **Docker Compose (opcional)**
+```bash
+pip install -r requirements-dev.txt
+```
 
----
+### Ejecutar tests
 
-## 🧪 Tests recomendados
+```bash
+pytest
+```
 
-- [ ] Creación de productos y facturas  
-- [ ] Control de stock por `signal`  
-- [ ] Rollback en fallas de transacción  
-- [ ] Cálculo de totales con `F()` y `Sum()`  
-- [ ] Reportes JSON y PDF correctos  
+### Formateo y linting
 
----
+```bash
+black .
+isort .
+flake8 .
+```
 
-## 👨‍💻 Autor
+## Configuración
 
-**Juan Felipe Alvear**  
-💼 Backend Developer — Python / Django / DRF / React  
-🌍 Colombia 🇨🇴   
-📎 [github.com/Juanfelipe-pro](https://github.com/Juanfelipe-pro)
+Las variables de entorno se configuran en el archivo `.env`. Consulta `.env.example` para ver todas las opciones disponibles.
 
----
+| Variable | Descripción | Default |
+|----------|-------------|---------|
+| `SECRET_KEY` | Clave secreta de Django | (requerida) |
+| `DEBUG` | Modo debug | `False` |
+| `ALLOWED_HOSTS` | Hosts permitidos | `localhost,127.0.0.1` |
+| `DB_ENGINE` | Motor de base de datos | `django.db.backends.sqlite3` |
+| `DB_NAME` | Nombre de la BD | `db.sqlite3` |
+| `DB_USER` | Usuario de la BD | (vacío para SQLite) |
+| `DB_PASSWORD` | Contraseña de la BD | (vacío para SQLite) |
+| `DB_HOST` | Host de la BD | (vacío para SQLite) |
+| `DB_PORT` | Puerto de la BD | (vacío para SQLite) |
 
-## 📜 Licencia
-MIT License — libre uso educativo y profesional.
+## Licencia
+
+MIT License

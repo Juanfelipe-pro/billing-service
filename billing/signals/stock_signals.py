@@ -3,6 +3,7 @@ from django.dispatch import receiver
 from django.db import transaction
 from billing.models import InvoiceItem
 
+
 @receiver(post_save, sender=InvoiceItem)
 def reduce_product_stock(sender, instance, created, **kwargs):
     if created:
